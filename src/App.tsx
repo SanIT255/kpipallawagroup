@@ -1,8 +1,9 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react'
-import { HashRouter, Navigate, Outlet, Route, Routes } from 'react-router'
+import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { AuthProvider, signOut, useAuth } from './auth/AuthContext'
 import { Layout } from './components/Layout'
 import { Button, Loading, ToastProvider } from './components/ui'
+import { AppRouter } from './lib/router'
 import { isConfigured, openedFromRecoveryLink } from './lib/supabase'
 import type { Role } from './lib/types'
 import { Account, NewPasswordScreen } from './pages/Account'
@@ -94,12 +95,12 @@ export function App() {
     )
   }
   return (
-    <HashRouter>
+    <AppRouter>
       <ToastProvider>
         <AuthProvider>
           <Screens />
         </AuthProvider>
       </ToastProvider>
-    </HashRouter>
+    </AppRouter>
   )
 }

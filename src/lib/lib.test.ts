@@ -46,11 +46,11 @@ describe('tanggal', () => {
 describe('laporan', () => {
   const row = (o: Partial<KpiRow>): KpiRow => ({
     employee_id: 'a', full_name: 'Herni', position: 'designer', is_active: true, month: 12,
-    target: 12, total: 1, other_total: 0, breakdown: {}, ...o,
+    target: 12, total: 1, breakdown: {}, ...o,
   })
-  it('karyawan tanpa pekerjaan tetap muncul dan jabatan lain tidak tercampur', () => {
+  it('karyawan tanpa pekerjaan tetap muncul dan dua jabatan orang yang sama tidak tercampur', () => {
     const r = buildReport('designer', { year: 2026, month: 12 },
-      [row({}), row({ employee_id: 'b', full_name: 'Andi', total: 0 }), row({ employee_id: 'c', position: 'social_media_admin' })],
+      [row({}), row({ employee_id: 'b', full_name: 'Andi', total: 0 }), row({ position: 'social_media_admin', target: 20, total: 0 })],
       [{ id: '1', employee_id: 'a', title: 'Promo', type: 'design', date: '2026-12-02', description: null }])
     expect(r.rows).toEqual([
       ['Herni', 'Promo', 'Design', '02-12-2026', null, 12, 1, 8.33],

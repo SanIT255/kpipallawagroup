@@ -1,7 +1,7 @@
 import { FunctionsHttpError, type PostgrestError } from '@supabase/supabase-js'
 import { periodRange, type Period } from './dates'
 import { supabase } from './supabase'
-import { POSITIONS, type Employee, type Entry, type EntryInput, type KpiRow, type Position, type Profile } from './types'
+import { POSITIONS, seatKey, type Employee, type Entry, type EntryInput, type KpiRow, type Position, type Profile, type SeatKey } from './types'
 
 /** Ubah error teknis menjadi pesan yang bisa ditindaklanjuti pengguna. */
 export function errorMessage(e: unknown): string {
@@ -83,37 +83,44 @@ export async function getEmployees(): Promise<Employee[]> {
   )
 }
 
-export async function getTargets(p: Period): Promise<Map<string, number>> {
-  const rows = await fetchAll<{ employee_id: string; target_value: number }>((a, b) =>
-    supabase.from('kpi_targets').select('employee_id, target_value')
-      .eq('target_year', p.year).eq('target_month', p.month).order('employee_id').range(a, b),
+export async function getTargets(p: Period): Promise<Map<SeatKey, number>> {
+  const rows = await fetchAll<{ employee_id: string; position: Position; target_value: number }>((a, b) =>
+    supabase.from('kpi_targets').select('employee_id, position, target_value')
+      .eq('target_year', p.year).eq('target_month', p.month).order('employee_id').order('position').range(a, b),
   )
-  return new Map(rows.map((r) => [r.employee_id, r.target_value]))
+  return new Map(rows.map((r) => [seatKey(r.employee_id, r.position), r.target_value]))
 }
 
-/** Simpan target satu bulan. Nilai null menghapus target. */
-export async function saveTargets(p: Period, values: Map<string, number | null>) {
-  const upserts = [...values].flatMap(([employee_id, v]) =>
-    v === null ? [] : [{ employee_id, target_year: p.year, target_month: p.month, target_value: v }],
+export interface TargetChange {
+  employeeId: string
+  position: Position
+  /** null menghapus target. */
+  value: number | null
+}
+
+export async function saveTargets(p: Period, changes: TargetChange[]) {
+  const upserts = changes.flatMap(({ employeeId, position, value }) =>
+    value === null ? [] : [{ employee_id: employeeId, position, target_year: p.year, target_month: p.month, target_value: value }],
   )
-  const removals = [...values].flatMap(([id, v]) => (v === null ? [id] : []))
   if (upserts.length) {
-    check(await supabase.from('kpi_targets').upsert(upserts, { onConflict: 'employee_id,target_year,target_month' }))
+    check(await supabase.from('kpi_targets').upsert(upserts, { onConflict: 'employee_id,target_year,target_month,position' }))
   }
-  if (removals.length) {
+  for (const position of new Set(changes.map((c) => c.position))) {
+    const ids = changes.filter((c) => c.position === position && c.value === null).map((c) => c.employeeId)
+    if (!ids.length) continue
     check(
       await supabase.from('kpi_targets').delete()
-        .eq('target_year', p.year).eq('target_month', p.month).in('employee_id', removals),
+        .eq('target_year', p.year).eq('target_month', p.month).eq('position', position).in('employee_id', ids),
     )
   }
 }
 
-export async function updateEmployee(id: string, values: Partial<Pick<Employee, 'full_name' | 'position' | 'is_active'>>) {
+export async function updateEmployee(id: string, values: Partial<Pick<Employee, 'full_name' | 'positions' | 'is_active'>>) {
   check(await supabase.from('profiles').update(values).eq('id', id))
 }
 
 type AccountAction =
-  | { action: 'create'; full_name: string; email: string; password: string; position: Position }
+  | { action: 'create'; full_name: string; email: string; password: string; positions: Position[] }
   | { action: 'update_email'; id: string; email: string }
   | { action: 'reset_password'; id: string; password: string }
   | { action: 'delete'; id: string }

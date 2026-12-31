@@ -1,7 +1,7 @@
 import { BarChart3, ClipboardList, FileSpreadsheet, LayoutDashboard, LogOut, Target, UserRound, Users } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useNavigate } from 'react-router'
 import { signOut, useProfile } from '../auth/AuthContext'
-import { POSITIONS } from '../lib/types'
+import { POSITIONS, positionsLabel } from '../lib/types'
 
 export function Logo() {
   return (
@@ -14,7 +14,10 @@ export function Logo() {
 
 export function Layout() {
   const me = useProfile()
-  const cfg = me.position ? POSITIONS[me.position] : null
+  const navigate = useNavigate()
+  // Pengguna berikutnya di perangkat yang sama mulai dari dashboard-nya sendiri.
+  const logout = () => void signOut().then(() => navigate('/', { replace: true }))
+  const only = me.positions.length === 1 ? POSITIONS[me.positions[0]!] : null
   const nav = me.role === 'director'
     ? [
         { to: '/direktur', end: true, label: 'Dashboard', short: 'Dashboard', Icon: LayoutDashboard },
@@ -25,10 +28,10 @@ export function Layout() {
       ]
     : [
         { to: '/saya', end: true, label: 'Dashboard', short: 'Dashboard', Icon: LayoutDashboard },
-        { to: '/saya/riwayat', label: cfg?.historyLabel ?? 'Riwayat', short: 'Riwayat', Icon: ClipboardList },
+        { to: '/saya/riwayat', label: only?.historyLabel ?? 'Riwayat', short: 'Riwayat', Icon: ClipboardList },
         { to: '/akun', label: 'Akun Saya', short: 'Akun', Icon: UserRound },
       ]
-  const subtitle = cfg?.label ?? 'Direktur'
+  const subtitle = me.role === 'director' ? 'Direktur' : positionsLabel(me.positions)
 
   return (
     <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
@@ -45,7 +48,7 @@ export function Layout() {
         <div className="mt-auto border-t border-white/15 pt-4">
           <p className="truncate px-3 font-semibold">{me.full_name}</p>
           <p className="px-3 text-xs text-white/70">{subtitle}</p>
-          <button type="button" onClick={signOut} className="mt-3 flex h-10 w-full items-center gap-3 rounded-lg px-3 font-medium text-white/70 hover:bg-white/8 hover:text-white focus-visible:outline-white">
+          <button type="button" onClick={logout} className="mt-3 flex h-10 w-full items-center gap-3 rounded-lg px-3 font-medium text-white/70 hover:bg-white/8 hover:text-white focus-visible:outline-white">
             <LogOut className="size-4" aria-hidden /> Keluar
           </button>
         </div>
@@ -53,7 +56,7 @@ export function Layout() {
 
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between bg-navy px-4 text-white lg:hidden">
         <Logo />
-        <button type="button" onClick={signOut} aria-label="Keluar" className="-mr-2 flex size-11 items-center justify-center rounded-lg text-white/80 focus-visible:outline-white">
+        <button type="button" onClick={logout} aria-label="Keluar" className="-mr-2 flex size-11 items-center justify-center rounded-lg text-white/80 focus-visible:outline-white">
           <LogOut className="size-4.5" aria-hidden />
         </button>
       </header>

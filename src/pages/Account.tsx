@@ -3,7 +3,7 @@ import { useProfile } from '../auth/AuthContext'
 import { Alert, Button, Card, Field, PageHeader, useToast } from '../components/ui'
 import { errorMessage } from '../lib/api'
 import { supabase } from '../lib/supabase'
-import { POSITIONS } from '../lib/types'
+import { positionsLabel } from '../lib/types'
 
 function PasswordForm({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('')
@@ -50,7 +50,7 @@ export function Account() {
   const me = useProfile()
   const toast = useToast()
   const facts = [['Nama', me.full_name], ['Email', me.email], ['Role', me.role === 'director' ? 'Direktur' : 'Karyawan']]
-  if (me.position) facts.push(['Jabatan', POSITIONS[me.position].label])
+  if (me.positions.length) facts.push(['Jabatan', positionsLabel(me.positions)])
   return (
     <>
       <PageHeader title="Akun Saya" />

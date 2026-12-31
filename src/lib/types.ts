@@ -6,14 +6,15 @@ export interface Profile {
   full_name: string
   email: string
   role: Role
-  position: Position | null
+  /** Kosong untuk direktur. Karyawan punya satu atau dua jabatan. */
+  positions: Position[]
   is_active: boolean
   created_at: string
 }
 
-export type Employee = Profile & { role: 'employee'; position: Position }
+export type Employee = Profile & { role: 'employee' }
 
-/** Satu baris dari fungsi database kpi_monthly. */
+/** Satu baris dari fungsi database kpi_monthly: per karyawan, per jabatan, per bulan. */
 export interface KpiRow {
   employee_id: string
   full_name: string
@@ -22,8 +23,6 @@ export interface KpiRow {
   month: number
   target: number | null
   total: number
-  /** Pekerjaan di jabatan lain pada bulan yang sama (setelah pindah jabatan). */
-  other_total: number
   breakdown: Record<string, number>
 }
 
@@ -85,4 +84,14 @@ export const POSITIONS: Record<Position, PositionConfig> = {
   },
 }
 
-export const otherPosition = (p: Position): Position => (p === 'designer' ? 'social_media_admin' : 'designer')
+export const POSITION_KEYS = Object.keys(POSITIONS) as Position[]
+
+export const positionsLabel = (list: Position[]) => list.map((p) => POSITIONS[p].label).join(' dan ')
+
+/** Kunci untuk data per karyawan per jabatan. */
+export type SeatKey = `${string}:${Position}`
+export const seatKey = (employeeId: string, position: Position): SeatKey => `${employeeId}:${position}`
+
+export const emptyKpi = (p: Profile, position: Position, month: number): KpiRow => ({
+  employee_id: p.id, full_name: p.full_name, position, is_active: p.is_active, month, target: null, total: 0, breakdown: {},
+})

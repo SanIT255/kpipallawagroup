@@ -1,44 +1,56 @@
-import { Plus } from 'lucide-react'
+import { Lock } from 'lucide-react'
 import { Link } from 'react-router'
 import { EntryTable } from '../../components/EntryTable'
 import { KpiPanel } from '../../components/KpiPanel'
 import { PeriodPicker } from '../../components/PeriodPicker'
-import { Button, Card, Empty, LoadError, Loading, PageHeader } from '../../components/ui'
+import { Card, Empty, LoadError, Loading, PageHeader } from '../../components/ui'
 import { periodLabel } from '../../lib/dates'
-import { POSITIONS } from '../../lib/types'
+import { POSITIONS, positionsLabel } from '../../lib/types'
+import { AddButtons } from './AddButtons'
 import { useMyWork } from './useMyWork'
 
 const RECENT = 5
 
 export function MyDashboard() {
-  const { me, position, period, setPeriod, work, dialogs, add, edit, remove } = useMyWork()
+  const { me, period, setPeriod, work, dialogs, add, edit, remove } = useMyWork()
   const { data, error } = work
   return (
     <>
-      <PageHeader title={me.full_name} subtitle={`${POSITIONS[data?.row.position ?? position].label}, ${periodLabel(period)}`}>
+      <PageHeader title={me.full_name} subtitle={`${positionsLabel(me.positions)}, ${periodLabel(period)}`}>
         <PeriodPicker value={period} onChange={setPeriod} />
-        <Button onClick={add} className="max-sm:w-full"><Plus aria-hidden /> {POSITIONS[position].addLabel}</Button>
+        <AddButtons positions={me.positions} onAdd={add} />
       </PageHeader>
       {error ? <LoadError message={error} retry={work.reload} /> : !data ? <Loading /> : (
         <div className={`space-y-4 transition-opacity ${work.loading ? 'opacity-60' : ''}`}>
-          <KpiPanel row={data.row} period={period} />
-          <Card
-            flush
-            title={POSITIONS[data.row.position].historyLabel}
-            action={data.entries.length > RECENT && (
-              <Link className="font-semibold text-brand hover:underline" to={`/saya/riwayat?bulan=${period.month}&tahun=${period.year}`}>
-                Lihat semua ({data.entries.length})
-              </Link>
-            )}
-          >
-            {data.entries.length ? (
-              <EntryTable position={data.row.position} entries={data.entries.slice(0, RECENT)} onEdit={edit(data.row.position)} onDelete={remove(data.row.position)} />
-            ) : (
-              <Empty title={`Belum ada ${POSITIONS[data.row.position].unit} di ${periodLabel(period)}`}>
-                Tekan {POSITIONS[position].addLabel} setiap kali satu {POSITIONS[position].unit} selesai.
-              </Empty>
-            )}
-          </Card>
+          <div className={`grid items-start gap-4 ${data.length > 1 ? 'lg:grid-cols-2' : ''}`}>
+            {data.map(({ row }) => <KpiPanel key={row.position} row={row} period={period} />)}
+          </div>
+          <p className="flex items-center gap-2 text-xs text-muted">
+            <Lock className="size-3.5 shrink-0" aria-hidden /> Hanya Anda dan direktur yang bisa melihat data ini.
+          </p>
+          {data.map(({ row: { position }, entries }) => {
+            const cfg = POSITIONS[position]
+            return (
+              <Card
+                key={position}
+                flush
+                title={cfg.historyLabel}
+                action={entries.length > RECENT && (
+                  <Link className="font-semibold text-brand hover:underline" to={`/saya/riwayat?bulan=${period.month}&tahun=${period.year}`}>
+                    Lihat semua ({entries.length})
+                  </Link>
+                )}
+              >
+                {entries.length ? (
+                  <EntryTable position={position} entries={entries.slice(0, RECENT)} onEdit={edit(position)} onDelete={remove(position)} />
+                ) : (
+                  <Empty title={`Belum ada ${cfg.unit} di ${periodLabel(period)}`}>
+                    {me.positions.includes(position) && `Tekan ${cfg.addLabel} setiap kali satu ${cfg.unit} selesai.`}
+                  </Empty>
+                )}
+              </Card>
+            )
+          })}
         </div>
       )}
       {dialogs}

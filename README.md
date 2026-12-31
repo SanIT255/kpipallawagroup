@@ -11,7 +11,7 @@ Ikuti urut dari 1 sampai 5.
 ### 1. Buat project Supabase
 
 1. Daftar di [supabase.com](https://supabase.com), lalu buat project baru. Pilih region Singapore supaya cepat dari Indonesia.
-2. Buka **SQL Editor**, tempel seluruh isi `supabase/migrations/20261228000000_init.sql`, lalu **Run**.
+2. Buka **SQL Editor**, tempel seluruh isi `supabase/migrations/20261228000000_init.sql`, lalu **Run**. Setelah itu lakukan hal yang sama dengan `20261231000000_multi_position.sql`. Kalau file pertama sudah pernah dijalankan, cukup jalankan file kedua, lalu pasang ulang Edge Function (langkah 3).
 3. Buka pengaturan **Authentication**, cari opsi pendaftaran pengguna baru (**Allow new users to sign up**), lalu **matikan**. Akun hanya dibuat oleh direktur.
 
 ### 2. Buat akun direktur
@@ -87,6 +87,15 @@ npm run dev
 
 `npm test` menjalankan uji perhitungan, `npm run build` membuat versi produksi.
 
+### Versi demo
+
+```bash
+npm install
+npm run demo
+```
+
+Demo berjalan tanpa Supabase. Datanya contoh dan disimpan di browser. Setiap akun login dengan email dan password contoh (daftarnya ada di atas halaman login), tetapi pembatasan aksesnya hanya simulasi di browser. Yang benar-benar dijaga database adalah versi asli. `npm run build:demo` membuat satu file HTML di `dist-demo/`. Kode demo ada di `src/demo/` dan tidak ikut masuk ke versi produksi.
+
 ## Aturan KPI
 
 - Persentase = realisasi / target x 100%. Sisa = target - realisasi, minimal 0.
@@ -101,9 +110,10 @@ npm run dev
 | Tercapai | Tepat 100% | Hijau |
 | Melebihi Target | Di atas 100% | Hijau |
 
-- Target diatur per karyawan per bulan di menu Target KPI. Tombol **Salin dari** mengambil target bulan sebelumnya.
-- Pindah jabatan berlaku untuk seluruh bulan berjalan. Pekerjaan dari jabatan lama di bulan itu tetap terlihat tetapi tidak dihitung, jadi sebaiknya pindahkan jabatan di awal bulan. KPI bulan-bulan sebelumnya tidak berubah.
-- Rata-rata pencapaian memakai persentase sebenarnya dari karyawan yang sudah punya target.
+- Satu karyawan bisa memegang dua jabatan sekaligus. Target dan KPI setiap jabatan dihitung terpisah.
+- Target diatur per karyawan, per jabatan, per bulan di menu Target KPI. Tombol **Salin dari** mengambil target bulan sebelumnya.
+- Kalau sebuah jabatan dilepas, riwayat dan KPI yang sudah ada tetap tersimpan. Target bulan-bulan berikutnya untuk jabatan itu dihapus.
+- Rata-rata pencapaian memakai persentase sebenarnya dari semua target yang sudah diatur. Karyawan dengan dua target dihitung dua kali, satu per jabatan.
 
 ## Hak akses
 
@@ -131,6 +141,7 @@ Semua aturan dijaga di database, bukan hanya di tampilan.
 ```
 src/
   auth/                 sesi login dan profil
+  demo/                 versi demo dengan data contoh
   components/           tampilan bersama, formulir, tabel, grafik
   lib/                  perhitungan KPI, tanggal, laporan, akses data
   pages/director/       dashboard, karyawan, target, laporan

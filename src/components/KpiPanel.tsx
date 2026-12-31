@@ -24,7 +24,7 @@ export function KpiPanel({ row, period }: { row: KpiRow; period: Period }) {
       <div className="p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-muted">Pencapaian KPI</p>
+            <p className="text-xs font-semibold text-muted">KPI {cfg.label}</p>
             <p className="mt-1 text-4xl font-bold tracking-tight sm:text-5xl">{formatPercent(kpi.percent)}</p>
           </div>
           <StatusBadge status={kpi.status} />

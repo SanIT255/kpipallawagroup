@@ -79,8 +79,8 @@ async function create(body: Record<string, unknown>) {
   const full_name = str(body.full_name, 'Nama', 2, 100)
   const mail = email(body.email)
   const pass = password(body.password)
-  const position = body.position
-  if (position !== 'designer' && position !== 'social_media_admin') throw new AppError('Pilih jabatan karyawan.')
+  const positions = ['designer', 'social_media_admin'].filter((p) => Array.isArray(body.positions) && body.positions.includes(p))
+  if (!positions.length) throw new AppError('Pilih minimal satu jabatan.')
 
   const { data, error } = await admin.auth.admin.createUser({ email: mail, password: pass, email_confirm: true })
   if (error) throw authError(error)
@@ -88,7 +88,7 @@ async function create(body: Record<string, unknown>) {
   const id = data.user.id
   const { error: profileError } = await admin
     .from('profiles')
-    .insert({ id, full_name, email: mail, role: 'employee', position })
+    .insert({ id, full_name, email: mail, role: 'employee', positions })
   if (profileError) {
     // Jangan tinggalkan akun login tanpa profil.
     await admin.auth.admin.deleteUser(id)

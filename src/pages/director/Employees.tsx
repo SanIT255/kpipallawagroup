@@ -5,7 +5,7 @@ import { Alert, Button, Card, ConfirmDialog, Empty, Field, IconButton, LoadError
 import { errorMessage, getEmployees, getTargets, manageAccount, saveTargets, updateEmployee } from '../../lib/api'
 import { periodLabel, periodOf, today } from '../../lib/dates'
 import { isValidTarget } from '../../lib/kpi'
-import { POSITIONS, type Employee, type Position } from '../../lib/types'
+import { POSITION_KEYS, POSITIONS, seatKey, type Employee, type Position, type SeatKey } from '../../lib/types'
 import { useAsync } from '../../lib/useAsync'
 
 type Dialog =
@@ -29,15 +29,16 @@ const rethrow = (e: unknown): never => {
   throw new Error(errorMessage(e))
 }
 
-function EmployeeForm({ employee, target, onClose, onDone }: {
-  employee?: Employee; target?: number; onClose: () => void
+function EmployeeForm({ employee, targets, onClose, onDone }: {
+  employee?: Employee; targets?: Map<SeatKey, number>; onClose: () => void
   onDone: (created?: { name: string; email: string; password: string; warning?: string }) => void
 }) {
   const now = periodOf(today())
   const [name, setName] = useState(employee?.full_name ?? '')
   const [email, setEmail] = useState(employee?.email ?? '')
-  const [position, setPosition] = useState<Position | ''>(employee?.position ?? '')
-  const [goal, setGoal] = useState(target ? String(target) : '')
+  const [positions, setPositions] = useState<Position[]>(employee?.positions ?? [])
+  const oldGoal = (p: Position) => String((employee && targets?.get(seatKey(employee.id, p))) ?? '')
+  const [goals, setGoals] = useState<Record<Position, string>>({ designer: oldGoal('designer'), social_media_admin: oldGoal('social_media_admin') })
   const [submitted, setSubmitted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -45,36 +46,35 @@ function EmployeeForm({ employee, target, onClose, onDone }: {
   const errors = {
     name: name.trim().length >= 2 ? undefined : 'Isi nama lengkap.',
     email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? undefined : 'Isi email yang valid.',
-    position: position ? undefined : 'Pilih jabatan.',
-    goal: !goal || isValidTarget(goal) ? undefined : 'Isi angka bulat 1 sampai 10.000.',
+    positions: positions.length ? undefined : 'Pilih minimal satu jabatan.',
+    goals: positions.every((p) => !goals[p] || isValidTarget(goals[p])) ? undefined : 'Isi angka bulat 1 sampai 10.000.',
   }
   const err = (k: keyof typeof errors) => (submitted ? errors[k] : undefined)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     setSubmitted(true)
-    if (Object.values(errors).some(Boolean) || !position || busy) return
+    if (Object.values(errors).some(Boolean) || busy) return
     setBusy(true)
     setError('')
     const mail = email.trim().toLowerCase()
     const full_name = name.trim()
-    const newTarget = goal ? Number(goal) : null
+    const goalChanges = (id: string) =>
+      positions.filter((p) => goals[p] !== oldGoal(p)).map((position) => ({ employeeId: id, position, value: goals[position] ? Number(goals[position]) : null }))
     try {
       if (!employee) {
         const password = generatePassword()
-        const { id } = await manageAccount({ action: 'create', full_name, email: mail, password, position })
+        const { id } = await manageAccount({ action: 'create', full_name, email: mail, password, positions })
         // Akun sudah jadi. Kalau target gagal, password tetap harus ditampilkan.
         let warning: string | undefined
-        if (newTarget) {
-          await saveTargets(now, new Map([[id, newTarget]])).catch(() => {
-            warning = 'Akun sudah dibuat, tetapi targetnya gagal disimpan. Atur lewat menu Target KPI.'
-          })
-        }
+        await saveTargets(now, goalChanges(id)).catch(() => {
+          warning = 'Akun sudah dibuat, tetapi targetnya gagal disimpan. Atur lewat menu Target KPI.'
+        })
         return onDone({ name: full_name, email: mail, password, warning })
       }
       if (mail !== employee.email) await manageAccount({ action: 'update_email', id: employee.id, email: mail })
-      if (full_name !== employee.full_name || position !== employee.position) await updateEmployee(employee.id, { full_name, position })
-      if (newTarget !== (target ?? null)) await saveTargets(now, new Map([[employee.id, newTarget]]))
+      if (full_name !== employee.full_name || positions.join() !== employee.positions.join()) await updateEmployee(employee.id, { full_name, positions })
+      await saveTargets(now, goalChanges(employee.id))
       onDone()
     } catch (e) {
       setError(errorMessage(e))
@@ -91,20 +91,36 @@ function EmployeeForm({ employee, target, onClose, onDone }: {
         <Field label="Email" error={err('email')} hint="Dipakai untuk login.">
           {(p) => <input {...p} type="email" className="field" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />}
         </Field>
-        <Field
-          label="Jabatan" error={err('position')}
-          hint={employee && position && position !== employee.position ? `Berlaku mulai ${periodLabel(now)}. KPI bulan sebelumnya tidak berubah. Periksa juga targetnya.` : undefined}
-        >
-          {(p) => (
-            <select {...p} className="field" value={position} onChange={(e) => setPosition(e.target.value as Position)}>
-              {!position && <option value="">Pilih jabatan</option>}
-              {Object.entries(POSITIONS).map(([v, c]) => <option key={v} value={v}>{c.label}</option>)}
-            </select>
-          )}
-        </Field>
-        <Field label={`Target KPI ${periodLabel(now)}`} optional error={err('goal')} hint="Bulan lain diatur di menu Target KPI.">
-          {(p) => <input {...p} inputMode="numeric" maxLength={5} className="field" value={goal} onChange={(e) => setGoal(e.target.value.trim())} />}
-        </Field>
+        <fieldset>
+          <legend className="mb-1.5 font-semibold">Jabatan dan target {periodLabel(now)}</legend>
+          <div className={`divide-y divide-line rounded-lg border ${err('positions') ? 'border-bad-fill' : 'border-line'}`}>
+            {POSITION_KEYS.map((p) => {
+              const held = positions.includes(p)
+              return (
+                <div key={p} className="flex min-h-14 items-center justify-between gap-3 px-3 py-1.5">
+                  <label className="flex flex-1 cursor-pointer items-center gap-2.5 py-2">
+                    <input type="checkbox" className="size-4 accent-brand" checked={held}
+                      onChange={() => setPositions(POSITION_KEYS.filter((k) => (k === p ? !held : positions.includes(k))))} />
+                    {POSITIONS[p].label}
+                  </label>
+                  {held && (
+                    <span className="flex items-center gap-2 text-xs text-muted">
+                      <input inputMode="numeric" maxLength={5} placeholder="Target" aria-label={`Target ${POSITIONS[p].label}`}
+                        aria-invalid={submitted && goals[p] !== '' && !isValidTarget(goals[p]) ? true : undefined}
+                        className="field w-20 text-right" value={goals[p]} onChange={(e) => setGoals({ ...goals, [p]: e.target.value.trim() })} />
+                      <span className="w-15">{POSITIONS[p].unit}</span>
+                    </span>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+          <p className={`mt-1.5 text-xs ${err('positions') || err('goals') ? 'text-bad' : 'text-muted'}`}>
+            {err('positions') ?? err('goals') ?? (employee?.positions.some((p) => !positions.includes(p))
+              ? 'Riwayat jabatan yang dilepas tetap tersimpan. Targetnya untuk bulan-bulan berikutnya dihapus.'
+              : 'Boleh pilih keduanya. KPI setiap jabatan dihitung terpisah.')}
+          </p>
+        </fieldset>
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="secondary" onClick={onClose} disabled={busy}>Batal</Button>
@@ -172,11 +188,15 @@ export default function Employees() {
                     </p>
                     <p className="text-muted wrap-anywhere">{e.email}</p>
                   </div>
-                  <div className="basis-44">
-                    <p>{POSITIONS[e.position].label}</p>
-                    <p className="text-xs text-muted">
-                      {data.targets.has(e.id) ? `Target ${data.targets.get(e.id)} ${POSITIONS[e.position].unit}/bulan` : 'Target belum diatur'}
-                    </p>
+                  <div className="basis-72">
+                    {e.positions.map((p) => {
+                      const target = data.targets.get(seatKey(e.id, p))
+                      return (
+                        <p key={p}>
+                          {POSITIONS[p].label} <span className="text-xs text-muted">{target ? `${target} ${POSITIONS[p].unit}/bulan` : 'target belum diatur'}</span>
+                        </p>
+                      )
+                    })}
                   </div>
                   <div className="-ml-2.5 flex sm:ml-0">
                     <IconButton label={`Edit ${e.full_name}`} onClick={() => setDialog({ kind: 'edit', employee: e })}><Pencil /></IconButton>
@@ -197,7 +217,7 @@ export default function Employees() {
         <EmployeeForm onClose={close} onDone={(created) => { void reload(); setDialog(created ? { kind: 'credentials', ...created } : null) }} />
       )}
       {dialog?.kind === 'edit' && (
-        <EmployeeForm employee={dialog.employee} target={data?.targets.get(dialog.employee.id)} onClose={close} onDone={() => done('Data karyawan disimpan')} />
+        <EmployeeForm employee={dialog.employee} targets={data?.targets} onClose={close} onDone={() => done('Data karyawan disimpan')} />
       )}
       {dialog?.kind === 'credentials' && <Credentials {...dialog} onClose={close} />}
       {dialog?.kind === 'reset' && (

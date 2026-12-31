@@ -32,7 +32,7 @@ export default function Dashboard() {
     return {
       rows,
       unset: rows.filter((r) => r.is_active && r.kpi.status === 'unset').length,
-      active: rows.filter((r) => r.is_active).length,
+      active: new Set(rows.filter((r) => r.is_active).map((r) => r.employee_id)).size,
       designer: total('designer'),
       social: total('social_media_admin'),
       target: sum(rows.map((r) => r.target ?? 0)),
@@ -69,12 +69,12 @@ export default function Dashboard() {
             {isDesign && <StatCard label="Pekerjaan Designer" value={formatNumber(view.designer)} note={periodLabel(period)} icon={<Palette aria-hidden />} />}
             {isSocial && <StatCard label="Posting media sosial" value={formatNumber(view.social)} note={periodLabel(period)} icon={<Send aria-hidden />} />}
             <StatCard label="Total target KPI tim" value={formatNumber(view.target)} note="Pekerjaan dan posting" icon={<Target aria-hidden />} />
-            <StatCard label="Rata-rata pencapaian" value={formatPercent(view.average)} note="Karyawan dengan target" icon={<Gauge aria-hidden />} />
+            <StatCard label="Rata-rata pencapaian" value={formatPercent(view.average)} note="Dari target yang diatur" icon={<Gauge aria-hidden />} />
           </div>
 
           {view.unset > 0 && (
             <Alert tone="info">
-              {view.unset} karyawan belum punya target di {periodLabel(period)}.{' '}
+              {view.unset} target KPI belum diatur di {periodLabel(period)}.{' '}
               <Link className="font-bold underline" to={`/direktur/target?bulan=${period.month}&tahun=${period.year}`}>Atur target</Link>
             </Alert>
           )}
@@ -104,7 +104,7 @@ export default function Dashboard() {
                   </thead>
                   <tbody className="divide-y divide-line">
                     {shown.map((r) => (
-                      <tr key={r.employee_id} className="hover:bg-canvas">
+                      <tr key={`${r.employee_id}${r.position}`} className="hover:bg-canvas">
                         <td className="td pl-5">
                           <Link className="font-semibold hover:text-brand hover:underline" to={detail(r.employee_id)}>{r.full_name}</Link>
                           {!r.is_active && <span className="ml-2 text-xs text-muted">Nonaktif</span>}
@@ -125,7 +125,7 @@ export default function Dashboard() {
                 </table>
                 <ul className="divide-y divide-line border-t border-line md:hidden">
                   {shown.map((r) => (
-                    <li key={r.employee_id}>
+                    <li key={`${r.employee_id}${r.position}`}>
                       <Link to={detail(r.employee_id)} className="block p-4 active:bg-canvas">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">

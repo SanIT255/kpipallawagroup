@@ -28,7 +28,7 @@ export default function Reports() {
     return { kpis, entries: { designer, social_media_admin: social } }
   }, [period.year, period.month])
 
-  const people = (data?.kpis ?? []).filter((k) => !position || k.position === position)
+  const people = [...new Map((data?.kpis ?? []).filter((k) => !position || k.position === position).map((k) => [k.employee_id, k])).values()]
   const selected = people.some((k) => k.employee_id === employee) ? employee : ''
 
   const { kpis, reports } = useMemo(() => {
@@ -92,7 +92,13 @@ export default function Reports() {
               <Card key={r.position} flush title={`Laporan ${label}`}
                 action={
                   <Button variant="secondary" disabled={loading}
-                    onClick={() => { downloadCsv(reportFileName(period, selected ? who : label, 'csv'), r.header, r.rows); toast('Laporan CSV diunduh') }}>
+                    onClick={() => {
+                      setExportError('')
+                      downloadCsv(reportFileName(period, selected ? who : label, 'csv'), r.header, r.rows).then(
+                        () => toast('Laporan CSV diunduh'),
+                        () => setExportError('File CSV gagal diunduh. Coba lagi.'),
+                      )
+                    }}>
                     <Download aria-hidden /> CSV
                   </Button>
                 }>

@@ -1,3 +1,4 @@
+import { saveFile } from './download'
 import { formatDate, periodLabel, periodState, type Period } from './dates'
 import { computeKpi, STATUS_LABEL } from './kpi'
 import { POSITIONS, type Entry, type KpiRow, type Position } from './types'
@@ -67,10 +68,7 @@ export function toCsv(header: string[], rows: Cell[][]): string {
 }
 
 export function downloadCsv(name: string, header: string[], rows: Cell[][]) {
-  const url = URL.createObjectURL(new Blob([toCsv(header, rows)], { type: 'text/csv;charset=utf-8' }))
-  const a = Object.assign(document.createElement('a'), { href: url, download: name })
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return saveFile(name, new Blob([toCsv(header, rows)], { type: 'text/csv;charset=utf-8' }))
 }
 
 export async function downloadExcel(name: string, period: Period, kpis: KpiRow[], reports: Report[]) {
@@ -87,10 +85,11 @@ export async function downloadExcel(name: string, period: Period, kpis: KpiRow[]
     ],
   })
   const summary = buildSummary(period, kpis)
-  await writeExcelFile([
+  const blob = await writeExcelFile([
     sheet('Ringkasan', summary.header, summary.rows),
     ...reports.map((r) => sheet(POSITIONS[r.position].label, r.header, r.rows)),
-  ]).toFile(name)
+  ]).toBlob()
+  await saveFile(name, blob)
 }
 
 export const reportFileName = (period: Period, part: string, ext: string) =>
