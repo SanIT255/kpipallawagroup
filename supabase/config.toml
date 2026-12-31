@@ -1,0 +1,4 @@
+project_id = "kpi-monitoring"
+
+[functions.manage-employee]
+verify_jwt = true

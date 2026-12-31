@@ -1,0 +1,53 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-navy: #14264a;
+  --color-navy-soft: #e9eef8;
+  --color-brand: #2458c5;
+  --color-brand-dark: #1b469f;
+  --color-canvas: #f5f7fa;
+  --color-line: #e2e7ee;
+  --color-ink: #16202f;
+  --color-muted: #586577;
+
+  /* Status KPI: hijau tercapai, kuning proses, merah belum tercapai */
+  --color-good: #157347;
+  --color-good-soft: #e4f4eb;
+  --color-good-fill: #1f9d63;
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fdf2d6;
+  --color-warn-fill: #e5a50a;
+  --color-bad: #b3261e;
+  --color-bad-soft: #fce9e7;
+  --color-bad-fill: #d6453b;
+
+  /* Warna grafik, lolos uji buta warna */
+  --color-designer: #2f6fdb;
+  --color-social: #f47230;
+  --color-video: #00b894;
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body { @apply bg-canvas text-ink text-sm antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  button:not(:disabled), select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+  dialog::backdrop { background: rgb(20 38 74 / 0.45); }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: 0s !important; animation-duration: 0s !important; }
+  }
+}
+
+@layer components {
+  .field {
+    @apply h-11 w-full rounded-lg border border-line bg-white px-3 text-base text-ink placeholder:text-muted/70 sm:h-10 sm:text-sm;
+  }
+  textarea.field { @apply h-auto py-2; }
+  .field[aria-invalid='true'] { @apply border-bad-fill; }
+  .th { @apply px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-muted; }
+  .td { @apply px-4 py-3 align-middle; }
+}
